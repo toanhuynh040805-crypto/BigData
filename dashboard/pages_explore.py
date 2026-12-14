@@ -194,6 +194,14 @@ def render_trends(selected: pd.DataFrame, hourly: pd.DataFrame) -> None:
         st.caption("Dữ liệu hourly_profile.csv tổng hợp TOÀN KỲ UCI; không thay đổi khi lọc ngày.")
 
 
+
+
+def _adjust_device_scenario(delta: int) -> None:
+    """Change the widget value in a callback, before Streamlit renders it."""
+    current = int(st.session_state.get("device_scenario", 10))
+    st.session_state["device_scenario"] = min(30, max(5, current + delta))
+
+
 def render_devices(selected: pd.DataFrame) -> None:
     section("03 / Device intelligence", "Phân tích các nhánh tiêu thụ",
             "Ba sub-metering là ba nhóm thiết bị trong MỘT hộ gia đình, không phải khu vực địa lý.")
@@ -228,8 +236,28 @@ def render_devices(selected: pd.DataFrame) -> None:
          "Phần 'Chưa phân nhánh' = điện năng toàn hộ trừ ba nhánh; "
          "không phải phép đo riêng của một thiết bị thứ tư.")
     section("Giả lập kịch bản", "Nếu giảm mức tiêu thụ từ dữ liệu đã ghi nhận")
-    share = st.slider("Mức giảm giả định", min_value=5, max_value=30, value=10, step=5,
-                      format="%d%%", key="device_scenario")
+    if "device_scenario" not in st.session_state:
+        st.session_state["device_scenario"] = 10
+    share = st.slider(
+        "Mức giảm giả định", min_value=5, max_value=30, step=5,
+        format="%d%%", key="device_scenario",
+        help="Có thể kéo nút tròn, dùng phím mũi tên, hoặc bấm các nút ± 5% bên dưới.",
+    )
+    minus, hint, plus = st.columns([1, 3, 1], vertical_alignment="center")
+    with minus:
+        st.button(
+            "− 5%", key="device_less", use_container_width=True,
+            disabled=share <= 5,
+            on_click=_adjust_device_scenario, args=(-5,),
+        )
+    with hint:
+        st.caption("Kéo thanh hoặc dùng nút −5% / +5% để thay đổi.")
+    with plus:
+        st.button(
+            "+ 5%", key="device_more", use_container_width=True,
+            disabled=share >= 30,
+            on_click=_adjust_device_scenario, args=(5,),
+        )
     m1, m2, m3 = st.columns(3)
     saving = full_total * share / 100
     m1.metric("Điện năng quan sát", f"{format_number(full_total, 1)} kWh")
